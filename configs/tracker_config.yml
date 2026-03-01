@@ -1,0 +1,65 @@
+# =============================================================================
+# NvDCF Tracker Configuration — Tuned for Face Tracking
+# DeepStream 7.1 / Jetson Orin Nano
+# Reference: /opt/nvidia/deepstream/deepstream/samples/configs/deepstream-app/
+# =============================================================================
+
+NvDCF:
+  # -------- Appearance model -------------------------------------------------
+  # filterLr: appearance model learning rate (0=frozen, 1=full update)
+  filterLr: 0.10
+  # gaussianSigma: Gaussian kernel sigma for appearance model
+  gaussianSigma: 1.0
+  # featureImgSizeLevel: feature image size (0=32x32 … 5=128x128)
+  # Use 1 (48x48) for face tracking — good balance of speed vs. discrimination
+  featureImgSizeLevel: 1
+
+  # -------- Search region ----------------------------------------------------
+  # searchRegionPaddingScale: multiplier for search area around predicted bbox
+  # Larger = handles faster motion; smaller = more accurate, less drift
+  searchRegionPaddingScale: 1.75
+
+  # -------- Correlation filter ------------------------------------------------
+  # useColorNames: enable HOG-like color name features (improves NIR/night)
+  useColorNames: true
+  # useHog: enable Histogram of Oriented Gradients features
+  useHog: true
+  # maxCorrelationAge: frames before a stale correlation model is dropped
+  maxCorrelationAge: 10
+
+  # -------- Detection gating -------------------------------------------------
+  # minDetectorConfidence: discard detections below this from PGIE probe
+  minDetectorConfidence: 0.10
+  # minTrackerConfidence: drop track if tracking confidence falls below this
+  minTrackerConfidence: 0.20
+
+  # -------- Track lifecycle --------------------------------------------------
+  # probationAge: frames a new track must survive before becoming "confirmed"
+  probationAge: 3
+  # maxTargetNum: maximum simultaneous tracks (1 driver + margin for robustness)
+  maxTargetNum: 4
+  # maxShadowTrackingAge: frames to keep an unmatched track alive (re-id)
+  maxShadowTrackingAge: 30
+
+  # -------- Re-identification ------------------------------------------------
+  # useUniqueID: assign globally-unique integer track IDs
+  useUniqueID: 1
+  # computeFeatureForInactiveTarget: keep feature model warm for lost targets
+  computeFeatureForInactiveTarget: true
+
+  # -------- Bounding box smoothing ------------------------------------------
+  # usePrediction: use Kalman-filter prediction between detections
+  usePrediction: true
+  # kfGain: Kalman filter gain (0=trust model, 1=trust measurement)
+  # Slightly trust measurement more for a relatively stationary driver head
+  kfGain: 0.45
+  kfNoise: 0.05
+  kfInitNoiseCoeff: 10.0
+
+  # -------- Batch processing -------------------------------------------------
+  usePseudoObjectsForBatch: false
+  useGPU: true
+
+  # -------- Miscellaneous ----------------------------------------------------
+  # Enable log (0=off) — set 1 for debugging track IDs
+  logLevel: 0

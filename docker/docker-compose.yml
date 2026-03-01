@@ -1,0 +1,59 @@
+# =============================================================================
+# DMS — docker-compose for Jetson Orin Nano
+# =============================================================================
+version: "3.8"
+
+services:
+  dms:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: dms:latest
+    container_name: dms
+
+    # NVIDIA runtime required for GPU / NVMM access
+    runtime: nvidia
+
+    # Access to camera device
+    devices:
+      - /dev/video0:/dev/video0
+      # Add additional cameras if needed:
+      # - /dev/video2:/dev/video2
+
+    # X11 forwarding for display window (set DISPLAY env on host)
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      # Uncomment to override defaults:
+      # - DMS_CONFIG=/app/configs/dms_config.yaml
+
+    volumes:
+      # X11 socket
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      # Persist TRT engine cache so it doesn't rebuild on every run
+      - ./models:/app/models:rw
+      # Persist logs
+      - ./logs:/app/logs:rw
+      # Persist recorded data
+      - ./data:/app/data:rw
+
+    # WebSocket port for JSON event stream
+    ports:
+      - "8765:8765"
+
+    # Prevent container from stopping on SIGPIPE (camera disconnect)
+    restart: on-failure:3
+    stop_grace_period: 10s
+
+    command: >
+      --device /dev/video0
+      --width 1280
+      --height 720
+      --fps 60
+
+    # Optional: override for offline/test mode
+    # command: --input-file /app/data/test_clip.mp4 --no-display
+
+    # Resource limits (leave GPU unrestricted for DeepStream)
+    # mem_limit: 4g

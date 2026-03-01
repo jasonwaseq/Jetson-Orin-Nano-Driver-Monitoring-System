@@ -1,0 +1,53 @@
+# =============================================================================
+# DeepStream 7.1 — Secondary GIE (SGIE) — Facial Landmark Estimator
+# Operates on face ROIs produced by PGIE + tracker.
+# network-type=100 → raw tensor output parsed by Python probe.
+# =============================================================================
+
+[property]
+gpu-id=0
+
+# ----- Model files -----------------------------------------------------------
+onnx-file=../models/landmarks.onnx
+model-engine-file=../models/landmarks.engine
+
+# FP16
+network-mode=2
+
+# ----- Input preprocessing ---------------------------------------------------
+# Standard normalization for landmark models trained on [0,1] input
+net-scale-factor=0.0039215697906911373
+offsets=0;0;0
+model-color-format=0            # RGB
+
+# Landmark model actual input: 80×80 face ROI crop
+infer-dims=3;80;80
+
+# ----- Batching and inference mode -------------------------------------------
+# Batch up to 16 simultaneous face crops
+batch-size=16
+process-mode=2                  # 2=secondary (operates on objects)
+
+# Operate on detections from PGIE (gie-unique-id=1)
+operate-on-gie-id=1
+# Operate on class 0 (face)
+operate-on-class-ids=0
+
+# network-type=100 → custom output; Python probe reads NvDsInferTensorMeta
+network-type=100
+output-tensor-meta=1
+
+# Output blob name for the landmarks tensor
+# Expected shape: [batch, 136] → 68 (x,y) pairs normalized to [0,1] in ROI
+output-blob-names=landmarks
+
+# Run on every tracked frame (interval 0 = every frame)
+interval=0
+
+gie-unique-id=2
+
+# ----- TRT optimization ------------------------------------------------------
+workspace-size=1024
+
+[class-attrs-all]
+# No detection-style thresholds needed (landmark model outputs regression)

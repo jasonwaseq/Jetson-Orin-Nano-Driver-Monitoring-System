@@ -1,0 +1,121 @@
+# =============================================================================
+# Driver Monitoring System — Master Configuration
+# Jetson Orin Nano | DeepStream 7.1 | JetPack 6.2.2
+# =============================================================================
+
+camera:
+  device: /dev/video0
+  width: 1280
+  height: 720
+  fps: 100                  # See3CAM_CU27: MJPEG 1280x720 @ 100fps
+  # "MJPEG" (preferred for high-fps USB) or "UYVY"
+  format: MJPEG
+  # Fallback when bandwidth or lighting conditions require lower rate
+  fallback_width: 1920
+  fallback_height: 1080
+  fallback_fps: 100         # See3CAM_CU27: MJPEG 1920x1080 @ 100fps
+
+pipeline:
+  # Process face detection every (interval+1) frames → 5 = every 5th frame (~12 fps detect)
+  face_detect_interval: 4
+  # Landmark inference interval: 0 = every tracked frame
+  landmark_interval: 0
+  batch_size: 1
+  # Number of seconds to wait for first frame before raising an error
+  source_timeout_s: 10
+
+tracker:
+  config_path: configs/tracker_config.yml
+  # NvDCF bounding-box propagation width/height (must be multiple of 32)
+  tracker_width: 640
+  tracker_height: 384
+  enable_batch_process: true
+
+models:
+  pgie:
+    config: configs/pgie_face_detect.txt
+    engine: models/face_detector.engine
+    onnx: models/face_detector.onnx
+    precision: fp16             # fp32 | fp16 | int8
+    input_shape: [1, 3, 480, 640]   # UltraFace-640: H=480, W=640
+    num_classes: 1
+    score_threshold: 0.10
+    nms_iou_threshold: 0.45
+    max_detections: 1
+    # Minimum face size in pixels to accept
+    min_face_width: 30
+    min_face_height: 30
+  sgie:
+    config: configs/sgie_landmarks.txt
+    engine: models/landmarks.engine
+    onnx: models/landmarks.onnx
+    precision: fp16
+    input_shape: [1, 3, 80, 80]     # actual landmark model input size
+    num_landmarks: 68           # 68-point dlib-compatible
+    output_size: 136            # num_landmarks * 2
+    # Coordinate space of model output:
+    #   "norm01" → [0,1] in ROI    (map: x_px = x*W + left)
+    #   "tanh"   → [-1,1] in ROI  (map: x_px = (x+1)/2*W + left)
+    #   "pixels" → raw pixel coords in crop (map: x_px = x/crop_W*W + left)
+    output_coord_space: "tanh"
+
+metrics:
+  # Eye Aspect Ratio (EAR) — below threshold = eye closed
+  ear_threshold: 0.22
+  # EMA alpha for landmark temporal smoothing (higher = less smoothing)
+  landmark_ema_alpha: 0.30
+  # How many consecutive sub-threshold EAR frames = confirmed closed
+  ear_consec_frames: 3
+  # PERCLOS sliding window (seconds)
+  perclos_window_s: 60.0
+  # Blink rate sliding window (seconds)
+  blink_rate_window_s: 60.0
+  # Head pose temporal smoothing EMA alpha
+  pose_ema_alpha: 0.25
+
+  # Drowsiness thresholds
+  drowsy_perclos_threshold: 0.20   # PERCLOS > 20% → drowsy
+  drowsy_eyes_closed_ms: 800       # continuous eye-closure > 800ms → drowsy
+
+  # Inattention thresholds
+  inattention_yaw_deg: 25.0
+  inattention_pitch_deg: 20.0
+  inattention_duration_s: 1.5
+
+  # Head nodding: rapid pitch oscillation
+  nodding_window_s: 3.0
+  nodding_min_cycles: 2
+
+night_mode:
+  # Automatically switch thresholds when mean ROI brightness < threshold
+  auto_detect: true
+  brightness_threshold: 60        # 0-255 pixel mean
+  nir_mode: false                 # Set true if NIR illuminator is present
+
+  # Night-specific overrides (slightly more lenient EAR)
+  night_ear_threshold: 0.20
+  night_landmark_ema_alpha: 0.40  # more temporal smoothing at night
+  night_pose_ema_alpha: 0.35
+  # Gamma pre-correction applied to face ROI for NIR imagery
+  nir_gamma: 1.5
+
+output:
+  websocket:
+    enabled: true
+    host: "0.0.0.0"
+    port: 8765
+    # Drop events older than this many ms when queue is full
+    max_queue_age_ms: 200
+  stdout_json: true
+  # Draw bounding boxes, landmarks, head-pose text on screen
+  display_overlay: true
+  # Enable X11 / EGL display window (set false for headless)
+  display: true
+  # Maximum overlay landmarks drawn (performance guard; 0 = all)
+  max_landmark_overlay: 68
+
+logging:
+  level: INFO                    # DEBUG | INFO | WARNING | ERROR
+  file: logs/dms.log
+  max_bytes: 10485760            # 10 MB
+  backup_count: 5

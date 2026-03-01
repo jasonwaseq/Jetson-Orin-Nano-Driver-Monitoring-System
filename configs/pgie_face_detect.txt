@@ -1,0 +1,65 @@
+# =============================================================================
+# DeepStream 7.1 — Primary GIE (PGIE) — Face Detector
+# network-type=100 → raw tensor output parsed by Python probe
+# =============================================================================
+
+[property]
+gpu-id=0
+
+# ----- Model files -----------------------------------------------------------
+# Priority: engine (prebuilt) > onnx (auto-build to engine on first run)
+# Set onnx-file to your face detector ONNX. The engine will be auto-built
+# with the precision specified by network-mode.
+onnx-file=../models/face_detector.onnx
+model-engine-file=../models/face_detector.engine
+
+# FP16 on Jetson GPU (no DLA assumed)
+# 0=FP32  1=INT8  2=FP16
+network-mode=2
+
+# ----- Input preprocessing ---------------------------------------------------
+# net-scale-factor = 1/255 → normalize [0,255] → [0,1]
+net-scale-factor=0.0039215697906911373
+offsets=0;0;0
+model-color-format=0            # 0=RGB  1=BGR  2=GRAY
+
+# UltraFace-640 actual input: 480 rows (height) × 640 cols (width), C=3
+# NOTE: DeepStream infer-dims order is C;H;W
+infer-dims=3;480;640
+
+# ----- Batching and inference mode -------------------------------------------
+batch-size=1
+process-mode=1                  # 1=primary
+
+# Custom network type: raw tensor output; parsing done in Python probe
+network-type=100
+
+# Expose raw tensors so the Python probe can parse detections
+output-tensor-meta=1
+
+# UltraFace-640 outputs: scores [1,17640,2] then boxes [1,17640,4]
+# Layer order in tensor_meta matches ONNX output order: scores=0, boxes=1
+output-blob-names=scores;boxes
+
+# Run inference every (interval+1) frames (e.g. 4 → every 5th frame)
+interval=4
+
+# Unique component ID used by tracker and SGIE to reference this GIE
+gie-unique-id=1
+
+# ----- TRT workspace and optimization ----------------------------------------
+workspace-size=2048             # MB
+# force-implicit-batch-dim=1 kept for older models; remove if TRT 8.6+ dynamic
+
+# ----- Label file ------------------------------------------------------------
+# Single-class detector; file contains just "face"
+labelfile-path=face_labels.txt
+
+# ----- Class attributes ------------------------------------------------------
+[class-attrs-all]
+# Minimum object size (pixels) passed to tracker/SGIE
+detected-min-w=30
+detected-min-h=30
+detected-max-w=0
+detected-max-h=0
+# Pre/post NMS thresholds are applied in the Python probe (see pipeline.py)
